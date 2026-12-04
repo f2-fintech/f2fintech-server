@@ -18,6 +18,7 @@ const {
 // Conversation & Session
 router.post("/session", chatbotRateLimiter, optionalAuth, chatbotController.initOrResumeSession);
 router.post("/message", chatbotRateLimiter, optionalAuth, chatbotController.sendMessage);
+router.post("/message/stream", chatbotRateLimiter, optionalAuth, chatbotController.sendMessageStream);
 router.post("/feedback", chatbotRateLimiter, optionalAuth, chatbotController.submitFeedback);
 
 // Authoritative Backend Tools (Form Configs, EMI Calculator, Compare, Recommend)

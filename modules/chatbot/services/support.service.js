@@ -520,9 +520,7 @@ async function getCustomerApplicationStatus({
       authorized: false,
       requiresVerification: true,
       message:
-        language === "hi"
-          ? "अपने आवेदन की स्थिति और दस्तावेज़ देखने के लिए कृपया पहले लॉग-इन करें या पंजीकृत ईमेल/मोबाइल पर OTP से सत्यापन करें।"
-          : "To protect your financial privacy, please sign in or verify via OTP on your registered email/mobile before viewing application statuses.",
+        "To protect your financial privacy, please sign in or verify via OTP on your registered email/mobile before viewing application statuses.",
     };
   }
 
@@ -552,10 +550,7 @@ async function getCustomerApplicationStatus({
       authorized: true,
       hasApplications: false,
       applications: [],
-      message:
-        language === "hi"
-          ? "आपके खाते से जुड़ा कोई लोन आवेदन नहीं मिला। क्या आप नया लोन आवेदन शुरू करना चाहेंगे?"
-          : "No loan applications were found for your account yet. Would you like to start a new application?",
+      message: "No loan applications were found for your account yet. Would you like to start a new application?",
     };
   }
 
@@ -672,7 +667,7 @@ async function getCustomerApplicationStatus({
             updatedAt: latestTicket.updated_at,
           }
         : null,
-      explanation: language === "hi" ? statusInfo.hi : statusInfo.en,
+      explanation: statusInfo.en,
       uploadedDocumentTypes: Array.from(uploadedTypes),
       missingDocuments,
       pendingActions,
