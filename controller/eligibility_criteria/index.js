@@ -3,15 +3,24 @@ const Utility = require("../../utility");
 
 const EligibilityBasicController = {
     createEligibilityBasic: async (req, res) => {
-        const payload = req.body;
+        const payload = { ...(req.body || {}) };
 
         // 🔥 Convert loanHistory to loan_history before saving
         if (payload.loanHistory) {
             payload.loan_history = JSON.stringify(payload.loanHistory);
             delete payload.loanHistory;
         }
+        if (!payload.phone && payload.contact) {
+            payload.phone = String(payload.contact).trim();
+        }
+        if (!payload.source) {
+            payload.source = "eligibility-checker";
+        }
 
         try {
+            if (typeof EligibilityBasicModel.ensureLeadsInfoColumns === "function") {
+                await EligibilityBasicModel.ensureLeadsInfoColumns();
+            }
             const result = await EligibilityBasicModel.create(payload);
             return res.status(200).send(Utility.formatResponse(200, result));
         } catch (err) {

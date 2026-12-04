@@ -49,6 +49,24 @@ if (typeof cleanupTimer.unref === "function") {
 }
 
 function attachInstanceMethods(obj, onDestroy) {
+  Object.defineProperty(obj, "toJSON", {
+    enumerable: false,
+    value: function toJSON() {
+      return { ...obj };
+    },
+  });
+  Object.defineProperty(obj, "get", {
+    enumerable: false,
+    value: function get(key) {
+      return key ? obj[key] : { ...obj };
+    },
+  });
+  Object.defineProperty(obj, "save", {
+    enumerable: false,
+    value: async function save() {
+      return obj;
+    },
+  });
   Object.defineProperty(obj, "update", {
     enumerable: false,
     value: async function update(patch = {}) {

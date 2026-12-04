@@ -502,6 +502,222 @@
     "status": "approved"
   },
   {
+    "provider_name": "Bajaj Finance",
+    "provider_short_name": "Bajaj",
+    "provider_logo": "https://f2fintechcustomerdocs.s3.eu-north-1.amazonaws.com/loan-provider/bajajFinance2.png",
+    "loan_category_slug": "home-loans",
+    "product_slug": "bajaj-finance-home-loans",
+    "rate_min": 9.75,
+    "rate_max": 12,
+    "rate_range_text": "9.75% – 12.00%",
+    "apr_min": null,
+    "apr_max": null,
+    "processing_fee_text": "0.25% - 0.50% + GST",
+    "min_amount": 500000,
+    "max_amount": 300000000,
+    "amount_text": "₹5 L – ₹30 Cr",
+    "min_tenure_months": 12,
+    "max_tenure_months": 360,
+    "min_monthly_income": null,
+    "min_cibil": 700,
+    "max_foir_percent": 60,
+    "ltv_text": "Up to 90%",
+    "prepayment_charges": "NIL after 6 months",
+    "foreclosure_charges": "NIL after 6 months",
+    "other_fees_json": [
+      {
+        "label": "Processing Fee",
+        "value": "0.25% - 0.50% + GST"
+      },
+      {
+        "label": "Stamp Duty",
+        "value": "At actuals as per state laws"
+      },
+      {
+        "label": "Foreclosure / Prepayment",
+        "value": "NIL after 6 months"
+      }
+    ],
+    "eligibility_criteria_json": [
+      "Indian resident aged 21 to 65 years",
+      "Stable income source (Salaried or Self-Employed)",
+      "Minimum CIBIL score: 700+"
+    ],
+    "required_documents_json": [
+      "PAN Card & Aadhaar Card",
+      "Address Proof",
+      "Last 3 months salary slips or ITR verification",
+      "Last 6 months bank statements"
+    ],
+    "supported_employment_types_json": [
+      "salaried",
+      "business",
+      "professional",
+      "self_employed"
+    ],
+    "about_text": "Bajaj Finance provides attractive Home Loan options with competitive interest rates starting at 9.75% p.a. and convenient repayment tenures up to 30 years.",
+    "faq_json": [
+      {
+        "q": "Is collateral required?",
+        "a": "Yes, the property being purchased serves as collateral."
+      },
+      {
+        "q": "How long does sanction take?",
+        "a": "Usually 5 to 7 business days after document verification."
+      },
+      {
+        "q": "Are there any foreclosure charges?",
+        "a": "NIL after 6 months as per standard policy."
+      }
+    ],
+    "is_recommended": true,
+    "status": "approved"
+  },
+  {
+    "provider_name": "Bajaj Market",
+    "provider_short_name": "Bajaj Mkt",
+    "provider_logo": "https://f2fintechcustomerdocs.s3.eu-north-1.amazonaws.com/loan-provider/bajajMarket.png",
+    "loan_category_slug": "home-loans",
+    "product_slug": "bajaj-market-home-loans",
+    "rate_min": 9.9,
+    "rate_max": 12.15,
+    "rate_range_text": "9.90% – 12.15%",
+    "apr_min": null,
+    "apr_max": null,
+    "processing_fee_text": "0.25% - 0.50% + GST",
+    "min_amount": 500000,
+    "max_amount": 300000000,
+    "amount_text": "₹5 L – ₹30 Cr",
+    "min_tenure_months": 12,
+    "max_tenure_months": 360,
+    "min_monthly_income": null,
+    "min_cibil": 700,
+    "max_foir_percent": 60,
+    "ltv_text": "Up to 90%",
+    "prepayment_charges": "NIL after 6 months",
+    "foreclosure_charges": "NIL after 6 months",
+    "other_fees_json": [
+      {
+        "label": "Processing Fee",
+        "value": "0.25% - 0.50% + GST"
+      },
+      {
+        "label": "Stamp Duty",
+        "value": "At actuals as per state laws"
+      },
+      {
+        "label": "Foreclosure / Prepayment",
+        "value": "NIL after 6 months"
+      }
+    ],
+    "eligibility_criteria_json": [
+      "Indian resident aged 21 to 65 years",
+      "Stable income source (Salaried or Self-Employed)",
+      "Minimum CIBIL score: 700+"
+    ],
+    "required_documents_json": [
+      "PAN Card & Aadhaar Card",
+      "Address Proof",
+      "Last 3 months salary slips or ITR verification",
+      "Last 6 months bank statements"
+    ],
+    "supported_employment_types_json": [
+      "salaried",
+      "business",
+      "professional",
+      "self_employed"
+    ],
+    "about_text": "Bajaj Market provides attractive Home Loan options with competitive interest rates starting at 9.90% p.a. and convenient repayment tenures up to 30 years.",
+    "faq_json": [
+      {
+        "q": "Is collateral required?",
+        "a": "Yes, the property being purchased serves as collateral."
+      },
+      {
+        "q": "How long does sanction take?",
+        "a": "Usually 5 to 7 business days after document verification."
+      },
+      {
+        "q": "Are there any foreclosure charges?",
+        "a": "NIL after 6 months as per standard policy."
+      }
+    ],
+    "is_recommended": false,
+    "status": "approved"
+  },
+  {
+    "provider_name": "Bajaj Market",
+    "provider_short_name": "Bajaj Mkt",
+    "provider_logo": "https://f2fintechcustomerdocs.s3.eu-north-1.amazonaws.com/loan-provider/bajajMarket.png",
+    "loan_category_slug": "personal-loan",
+    "product_slug": "bajaj-market-personal-loan",
+    "rate_min": 12.95,
+    "rate_max": 16.4,
+    "rate_range_text": "12.95% – 16.40%",
+    "apr_min": null,
+    "apr_max": null,
+    "processing_fee_text": "1% - 2% + GST",
+    "min_amount": 50000,
+    "max_amount": 4000000,
+    "amount_text": "₹50,000 – ₹40 L",
+    "min_tenure_months": 12,
+    "max_tenure_months": 60,
+    "min_monthly_income": null,
+    "min_cibil": 700,
+    "max_foir_percent": 60,
+    "ltv_text": null,
+    "prepayment_charges": "NIL after 6 months",
+    "foreclosure_charges": "NIL after 6 months",
+    "other_fees_json": [
+      {
+        "label": "Processing Fee",
+        "value": "1% - 2% + GST"
+      },
+      {
+        "label": "Stamp Duty",
+        "value": "At actuals as per state laws"
+      },
+      {
+        "label": "Foreclosure / Prepayment",
+        "value": "NIL after 6 months"
+      }
+    ],
+    "eligibility_criteria_json": [
+      "Indian resident aged 21 to 65 years",
+      "Stable income source (Salaried or Self-Employed)",
+      "Minimum CIBIL score: 700+"
+    ],
+    "required_documents_json": [
+      "PAN Card & Aadhaar Card",
+      "Address Proof",
+      "Last 3 months salary slips or ITR verification",
+      "Last 6 months bank statements"
+    ],
+    "supported_employment_types_json": [
+      "salaried",
+      "business",
+      "professional",
+      "self_employed"
+    ],
+    "about_text": "Bajaj Market provides attractive Personal Loan options with competitive interest rates starting at 12.95% p.a. and convenient repayment tenures up to 5 years.",
+    "faq_json": [
+      {
+        "q": "Is collateral required?",
+        "a": "No collateral is required for unsecured loans."
+      },
+      {
+        "q": "How long does sanction take?",
+        "a": "Usually 3 to 5 business days after document verification."
+      },
+      {
+        "q": "Are there any foreclosure charges?",
+        "a": "NIL after 6 months as per standard policy."
+      }
+    ],
+    "is_recommended": false,
+    "status": "approved"
+  },
+  {
     "provider_name": "Cholamandalam Finance",
     "provider_short_name": "Chola",
     "provider_logo": "https://f2fintechcustomerdocs.s3.eu-north-1.amazonaws.com/loan-provider/chola.png",
@@ -7616,9 +7832,9 @@
     "provider_logo": "https://f2fintechcustomerdocs.s3.eu-north-1.amazonaws.com/loan-provider/poonawala.webp",
     "loan_category_slug": "business-loan",
     "product_slug": "poonawalla-fincorp-business-loan",
-    "rate_min": 17,
+    "rate_min": 17.5,
     "rate_max": 21,
-    "rate_range_text": "17.00% – 21.00%",
+    "rate_range_text": "17.50% – 21.00%",
     "apr_min": null,
     "apr_max": null,
     "processing_fee_text": "2% - 4% + GST",
@@ -7664,7 +7880,7 @@
       "professional",
       "self_employed"
     ],
-    "about_text": "Poonawalla Fincorp provides attractive Business options with competitive interest rates starting at 17.00% p.a. and convenient repayment tenures up to 5 years.",
+    "about_text": "Poonawalla Fincorp provides attractive Business options with competitive interest rates starting at 17.50% p.a. and convenient repayment tenures up to 5 years.",
     "faq_json": [
       {
         "q": "Is collateral required?",

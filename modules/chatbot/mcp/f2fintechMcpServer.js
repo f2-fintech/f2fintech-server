@@ -305,7 +305,7 @@ function createF2FintechMcpServer(runtimeCtx = {}) {
       const progress = await evaluateDraftProgress(draft, companyId);
       const availableCategories = (formRes.configs || []).map((c) => ({
         loanType: c.loan_type,
-        displayName: language === "hi" && c.display_name_hi ? c.display_name_hi : c.display_name,
+        displayName: c.display_name,
         loanCategory: c.loan_category,
       }));
       return mcpPack(

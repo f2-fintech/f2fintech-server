@@ -36,39 +36,6 @@ function stripInvisibleChars(text) {
   return String(text || "").replace(/[\u200B-\u200D\uFEFF]/g, "");
 }
 
-const HINDI_ROMANIZED_HINTS = [
-  "mujhe",
-  "mujhko",
-  "chahiye",
-  "kitna",
-  "kitni",
-  "kitne",
-  "kya",
-  "kaise",
-  "kaun",
-  "batao",
-  "bataiye",
-  "mera",
-  "meri",
-  "mere",
-  "byaj",
-  "vyapar",
-  "naukri",
-  "dastavez",
-  "kagaz",
-  "aavedan",
-  "udhar",
-  "karz",
-  "mahine",
-  "saal",
-  "rupaye",
-  "lakh",
-  "crore",
-  "madad",
-  "namaste",
-  "hindi",
-];
-
 function detectPromptInjection(text) {
   if (!text || typeof text !== "string") return false;
   const normalized = stripInvisibleChars(text);
@@ -121,31 +88,7 @@ function sanitizeUserInput(text) {
     .slice(0, 2000);
 }
 
-function detectLanguage(text, preferredLang = null) {
-  if (!text || typeof text !== "string") {
-    return preferredLang === "hi" ? "hi" : "en";
-  }
-
-  // Devanagari Unicode block
-  if (/[\u0900-\u097F]/.test(text)) {
-    return "hi";
-  }
-
-  const words = text.toLowerCase().split(/\s+/);
-  let hindiHits = 0;
-  for (const w of words) {
-    const clean = w.replace(/[^a-z]/g, "");
-    if (HINDI_ROMANIZED_HINTS.includes(clean)) {
-      hindiHits += 1;
-    }
-  }
-  if (hindiHits >= 2 || (words.length <= 4 && hindiHits >= 1 && /\bhindi\b|\bnamaste\b|\bchahiye\b/i.test(text))) {
-    return "hi";
-  }
-
-  if (preferredLang === "hi" && !/\benglish\b/i.test(text)) {
-    return "hi";
-  }
+function detectLanguage() {
   return "en";
 }
 
