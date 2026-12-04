@@ -1,5 +1,6 @@
 const crypto = require("crypto");
 const { EBadgeOrderModel, EBadgeApplicationModel } = require("../../model/ebadge");
+const { sendEBadgeOrderConfirmationEmail } = require("../../utility/ebadgeEmail");
 
 const PAYU_KEY = process.env.PAYU_KEY;
 const PAYU_SALT = process.env.PAYU_SALT;
@@ -240,8 +241,15 @@ exports.initiatePayuPayment = async (req, res) => {
 
     const protocol = req.headers["x-forwarded-proto"] || req.protocol || "http";
     const host = req.headers["x-forwarded-host"] || req.get("host");
+    const isLocalHost = /^(localhost|127\.0\.0\.1)(:\d+)?$/i.test(String(host || ""));
+    const configuredBackend = String(process.env.BACKEND_URL || "").trim().replace(/\/+$/, "");
+    const isTunnelOrLocalConfigured = /localhost|127\.0\.0\.1|ngrok|loca\.lt|trycloudflare/i.test(
+      configuredBackend
+    );
     const backendBase =
-      process.env.BACKEND_URL || `${protocol}://${host}/api/v1`;
+      isLocalHost && !isTunnelOrLocalConfigured
+        ? `${protocol}://${host}/api/v1`
+        : configuredBackend || `${protocol}://${host}/api/v1`;
     const surl = `${backendBase}/ebadge/payment/response`;
     const furl = `${backendBase}/ebadge/payment/response`;
 
@@ -315,9 +323,24 @@ exports.handlePayuResponse = async (req, res) => {
       hashMatched = hash.toLowerCase() === calcHash.toLowerCase();
     }
 
+    let orderRecord = null;
     if (txnid) {
-      const paymentStatus = isSuccess && hashMatched ? "SUCCESS" : "FAILED";
-      const orderStatus = isSuccess && hashMatched ? "CONFIRMED" : "PENDING";
+      orderRecord = await EBadgeOrderModel.findOne({ where: { payu_txnid: txnid } });
+    }
+    if (!orderRecord && udf1) {
+      orderRecord = await EBadgeOrderModel.findOne({ where: { order_id: udf1 } });
+    }
+
+    const wasAlreadyPaid = orderRecord?.payment_status === "SUCCESS";
+    const paymentSuccess = Boolean(isSuccess && hashMatched);
+
+    if (txnid || orderRecord) {
+      const paymentStatus = paymentSuccess ? "SUCCESS" : "FAILED";
+      const orderStatus = paymentSuccess ? "CONFIRMED" : "PENDING";
+      const whereClause = txnid
+        ? { payu_txnid: txnid }
+        : { order_id: orderRecord.order_id };
+
       await EBadgeOrderModel.update(
         {
           payment_id: mihpayid || txnid,
@@ -326,11 +349,38 @@ exports.handlePayuResponse = async (req, res) => {
           payment_response: req.body,
           updated_at: new Date(),
         },
-        { where: { payu_txnid: txnid } }
+        { where: whereClause }
       );
     }
 
-    const finalState = isSuccess && hashMatched ? "success" : "failed";
+    if (paymentSuccess && !wasAlreadyPaid) {
+      const orderData = orderRecord
+        ? orderRecord.get({ plain: true })
+        : {
+            order_id: udf1 || "",
+            firstname: firstname || "Customer",
+            email,
+            quantity: parseInt(udf3, 10) || 1,
+            total_amount: amount ? parseFloat(amount) : 0,
+            payu_txnid: txnid,
+          };
+
+      if (orderData?.email) {
+        try {
+          await sendEBadgeOrderConfirmationEmail(orderData, {
+            orderId: orderData.order_id || udf1,
+            paymentId: mihpayid || txnid,
+            txnid,
+            amount,
+            quantity: orderData.quantity || parseInt(udf3, 10) || 1,
+          });
+        } catch (emailErr) {
+          console.error("[eBadge PayU Confirmation Email Error]:", emailErr);
+        }
+      }
+    }
+
+    const finalState = paymentSuccess ? "success" : "failed";
     return res.redirect(
       `${redirectBase}/ebadge?payment_status=${finalState}&order_id=${encodeURIComponent(udf1 || "")}&txnid=${encodeURIComponent(mihpayid || txnid || "")}`
     );
