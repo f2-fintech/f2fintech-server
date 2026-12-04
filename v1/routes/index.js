@@ -46,6 +46,7 @@ const RealtorController = require("../../controller/realtor/index");
 const DsaController = require("../../controller/dsa/index");
 const CibilApplicationController = require("../../controller/cibil_application/index");
 const PaymentController = require("../../controller/payment/index");
+const EBadgeController = require("../../controller/ebadge/index");
 const SecuredLoanController = require("../../controller/secured_loan_controller/index");
 const { paymentRateLimiter } = require("../../utility/rateLimiter");
 
@@ -299,6 +300,17 @@ router.get("/admin/cibil-applications/:id", CibilApplicationController.getCibilA
 router.post("/payment/payu/initiate", PaymentController.initiatePayuPayment);
 router.post("/payment/payu/verify", PaymentController.verifyPayuPayment);
 router.post("/payment/payu/response", PaymentController.handlePayuResponse);
+
+//-----------------------------------F2 AI eBADGE---------------------------------------
+router.post("/ebadge/orders", EBadgeController.createOrder);
+router.post("/ebadge/payment/initiate", EBadgeController.initiatePayuPayment);
+router.post("/ebadge/payment/response", EBadgeController.handlePayuResponse);
+router.post("/ebadge/applications", EBadgeController.createApplication);
+router.get("/ebadge/admin/orders", EBadgeController.getAdminOrders);
+router.get("/ebadge/admin/applications", EBadgeController.getAdminApplications);
+router.patch("/ebadge/admin/orders/:orderId/status", EBadgeController.updateOrderStatus);
+router.patch("/ebadge/admin/applications/:applicationId/status", EBadgeController.updateApplicationStatus);
+router.get("/ebadge/admin/stats", EBadgeController.getDashboardStats);
 
 //-----------------------------------SECURED LOANS---------------------------------------
 // Note: No multer needed. express-fileupload is globally set up in index.js

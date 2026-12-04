@@ -134,7 +134,7 @@ const KNOWLEDGE_SEEDS = [
 - Max LTV: Not Applicable (unsecured loan; zero collateral required).
 - Foreclosure / Prepayment Baseline: NIL after 6 months as per standard PDF terms (exact charges depend on specific bank/NBFC).
 - Instant Digital Option: Direct pre-approved Personal Loan workflow available via BankKaro integration inside the application form.
-- Partner Lenders Configured (24 Partners in catalog): Starting indicative rates from ~10.49% p.a. across partners including HDFC Bank, ICICI Bank, Kotak Mahindra Bank, Axis Bank, Bajaj Finserv, Tata Capital, IDFC First Bank, IndusInd Bank, Yes Bank, Aditya Birla Capital, L&T Finance, Chola, Piramal Finance, Poonawalla Fincorp, Standard Chartered, RBL Bank, and more (use "Compare Personal Loan Rates" to view exact bank-by-bank table).
+- Partner Lenders Configured (25 Partners in catalog): Indicative rates from 8.30% – 17.00% p.a. across partners including Standard Chartered Bank, HSBC Bank, Axis Bank, Kotak Mahindra Bank, YES Bank, Deutsche Bank, L&T Finance, IndusInd Bank, HDFC Bank, ICICI Bank, Poonawalla Fincorp, Credit Saison India, Tata Capital, Bajaj Finance, Bajaj Market, IDFC FIRST Bank, Aditya Birla Finance, Cholamandalam Finance, SMFG India Credit, Godrej Capital, plus PSU banks (State Bank of India, Bank of India, Bank of Baroda, Punjab National Bank, Canara Bank — marked Avoid in comparison sheet) (use "Compare Personal Loan Rates" to view exact bank-by-bank table).
 - Typical Eligibility: Indian resident aged 21–65 years (min form age 20), stable salaried/self-employed income, CIBIL score ideally 700+ (lower/NTC profiles considered by select NBFC partners).
 - Required Documents:
   • Mandatory: Aadhaar Card (Front), PAN Card, Last 6 Months Bank Statement.
@@ -143,7 +143,7 @@ const KNOWLEDGE_SEEDS = [
 - लोन राशि: ₹50,000 – ₹40 लाख (प्रोफाइल अनुसार ₹50,000 – ₹10 करोड़ तक आवेदन विकल्प)।
 - अवधि: 1 से 5 वर्ष (फॉर्म में 8 वर्ष तक विकल्प)।
 - प्रोसेसिंग शुल्क: लगभग 1% – 2% + GST (बैंक अनुसार)।
-- विशेषताएं: बिना किसी गारंटी/संपत्ति के (Unsecured), BankKaro के माध्यम से त्वरित प्री-अप्रूव्ड विकल्प और 24+ लेंडिंग पार्टनर्स।
+- विशेषताएं: बिना किसी गारंटी/संपत्ति के (Unsecured), BankKaro के माध्यम से त्वरित प्री-अप्रूव्ड विकल्प और 25 लेंडिंग पार्टनर्स।
 - आवश्यक दस्तावेज़: अनिवार्य — आधार कार्ड (आगे का भाग), पैन कार्ड, पिछले 6 महीने का बैंक स्टेटमेंट; वैकल्पिक — 3 महीने की सैलरी स्लिप, Form 16, फोटो।`,
     status: "approved",
   },
@@ -159,7 +159,7 @@ const KNOWLEDGE_SEEDS = [
 - Repayment Tenure: PDF standard up to 5 years (1–8 years options in form).
 - Processing Fee: 2% – 4% + GST (bank/NBFC dependent).
 - Typical Eligibility: Business vintage 1–3+ years, annual turnover ₹15–25 Lakh+, age 21–65 (up to 80 for select NBFCs), CIBIL 650–725+.
-- Configured Partners (29 Lenders): Covers HDFC, ICICI, Kotak, Axis, Bajaj Finserv, Tata Capital, L&T, Indifi, NeoGrowth, Lendingkart, Faircent, Clix, Incred, Godrej Capital, Standard Chartered, Hero FinCorp, etc.
+- Configured Partners (29 Lenders in catalog): Indicative rates 11.20% – 25.00% p.a. Covers SBI, Kotak Mahindra Bank, Axis Bank, HSBC Bank, Standard Chartered Bank, YES Bank, Deutsche Bank, PaySense, HDFC Bank, ICICI Bank, Poonawalla Fincorp, InCred Finance, Bajaj Finance, Bajaj Market, Tata Capital, L&T Finance, Lendingkart, Shriram Finance, Credit Saison India, Cholamandalam Finance, Aditya Birla Finance, Godrej Capital, IDFC FIRST Bank, IndusInd Bank, SMFG India Credit, PNB, Canara Bank, Bank of Baroda, Bank of India.
 - Entity-Wise Document Checklists (BL-F2-FINTECH.pdf):
   • Application Form Mandatory KYC/Basic: Aadhaar Front, PAN Card, Last 6–12 Months Bank Statement, Last 2 Years ITR.
   • Sole Proprietorship: PAN Card, Aadhaar Card, 1 yr Bank Statement (Current & Saving), GST Certificate, 2 yrs ITR & Financials, 2 yrs Form 26AS.
@@ -178,7 +178,7 @@ const KNOWLEDGE_SEEDS = [
     source_ref: "Doctor proposal.pdf, doctor-proposal.pdf, Loan_Rates_Comparison (1).pdf, Doctor.jsx",
     keywords: "doctor loan medical mbbs bds bhms bams bums md ms mds dm clinic hospital registration cop com white coat club documents",
     content_en: `Doctor Loan at F2 Fintech (Dedicated Unsecured & OD Program):
-- Loan Amount: ₹5 Lakh – ₹75 Lakh (specialized OD/practice expansion limits via 25+ configured doctor-loan partners).
+- Loan Amount: ₹5 Lakh – ₹75 Lakh (specialized OD/practice expansion limits via 25 configured doctor-loan partners; indicative rates 9.75% – 16.50% p.a.).
 - Tenure: Up to 7 years (1–8 years options supported in application form).
 - Processing Fee: 2% – 3% + GST. Max LTV: N/A (unsecured).
 - Eligible Medical Qualifications: MBBS, BDS, BHMS, BAMS, BUMS, MD, MS, MDS, DM (fresh practitioners 1–3 yrs experience can qualify based on degree & registration).
@@ -217,7 +217,7 @@ const KNOWLEDGE_SEEDS = [
     source_ref: "Loan_Rates_Comparison (1).pdf, SecuredLoan.jsx, HomeLoanBanks, banksData.js",
     keywords: "home loan housing mortgage property ltv 90 sammaan capital secured loan construction balance transfer",
     content_en: `Home Loan at F2 Fintech (Secured):
-- Loan Amount: ₹5 Lakh – ₹30 Crore (24+ Home Loan partners configured).
+- Loan Amount: ₹5 Lakh – ₹30 Crore (26 Home Loan partners configured, indicative rates 7.35% – 12.75% p.a.; Poonawalla Fincorp 9.40% – 11.65% is for Home Renovation; Bajaj Finance 9.75% – 12.00% and Bajaj Market 9.90% – 12.15% included).
 - Repayment Tenure: Up to 30 years (5–30 yr options in portal).
 - Processing Fee: 0.25% – 0.50% + GST.
 - Maximum LTV (Loan-to-Value): Up to 90% (depending on property valuation & ticket size).
@@ -237,7 +237,7 @@ const KNOWLEDGE_SEEDS = [
     source_ref: "Loan_Rates_Comparison (1).pdf, Step2LoanDetails.jsx, banksData.js",
     keywords: "loan against property lap mortgage collateral ltv 65 property papers commercial residential industrial",
     content_en: `Loan Against Property (LAP) at F2 Fintech (Secured):
-- Loan Amount: ₹10 Lakh – ₹25 Crore (25+ LAP lending partners configured).
+- Loan Amount: ₹10 Lakh – ₹25 Crore (25 LAP lending partners configured, indicative rates 8.45% – 13.45% p.a.).
 - Repayment Tenure: Up to 15 years (5–30 yr portal range; 15 yrs indicative PDF limit).
 - Processing Fee: 0.75% – 1% + GST.
 - Maximum LTV (Loan-to-Value): Up to 65% of market property valuation.

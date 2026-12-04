@@ -14,7 +14,7 @@ const {
 } = require("../../../model/chatbot");
 const { hashToken } = require("../utils/piiCrypto");
 const { resolveActorContext } = require("../utils/rbacPolicy");
-const { processChatTurn } = require("../services/gemini.service");
+const { processChatTurn, processChatTurnStream } = require("../services/gemini.service");
 const { calculateRepaymentDetails, compareTenureScenarios } = require("../services/repayment.service");
 const { compareLoanProducts } = require("../services/comparison.service");
 const { recommendLoans } = require("../services/recommendation.service");
@@ -70,7 +70,7 @@ async function resolveSession(req, sessionIdFromReq = null) {
     company_id: companyId,
     customer_id: req.user?.id || null,
     guest_token_hash: hashToken(rawGuestToken),
-    language: req.body?.language === "hi" ? "hi" : "en",
+    language: "en",
     context_json: {},
     status: "active",
   });
@@ -148,7 +148,6 @@ exports.initOrResumeSession = async (req, res) => {
         loanType: c.loan_type,
         loanCategory: c.loan_category,
         displayName: c.display_name,
-        displayNameHi: c.display_name_hi,
       })),
     });
   } catch (err) {
@@ -157,39 +156,56 @@ exports.initOrResumeSession = async (req, res) => {
   }
 };
 
+async function prepareChatMessageContext(req, res) {
+  const companyId = getCompanyId(req);
+  const { message, sessionId, language } = req.body || {};
+
+  if (!message || typeof message !== "string" || !message.trim()) {
+    res.status(400).json({ success: false, error: "Please provide a valid message." });
+    return null;
+  }
+  if (message.trim().length > 2000) {
+    res.status(400).json({ success: false, error: "Message exceeds 2000 character limit." });
+    return null;
+  }
+
+  const session = await resolveSession(req, sessionId);
+  if (!session) {
+    res.status(403).json({ success: false, error: "Unauthorized session access." });
+    return null;
+  }
+
+  const authCustomerId = await resolveAuthorizedCustomerId(req, session);
+  const actorContext = resolveActorContext(req, session);
+
+  return {
+    companyId,
+    message,
+    language,
+    session,
+    authCustomerId,
+    actorContext,
+  };
+}
+
 exports.sendMessage = async (req, res) => {
   try {
-    const companyId = getCompanyId(req);
-    const { message, sessionId, language } = req.body || {};
-
-    if (!message || typeof message !== "string" || !message.trim()) {
-      return res.status(400).json({ success: false, error: "Please provide a valid message." });
-    }
-    if (message.trim().length > 2000) {
-      return res.status(400).json({ success: false, error: "Message exceeds 2000 character limit." });
-    }
-
-    const session = await resolveSession(req, sessionId);
-    if (!session) {
-      return res.status(403).json({ success: false, error: "Unauthorized session access." });
-    }
-
-    const authCustomerId = await resolveAuthorizedCustomerId(req, session);
-    const actorContext = resolveActorContext(req, session);
+    const ctx = await prepareChatMessageContext(req, res);
+    if (!ctx) return;
 
     const turnResult = await processChatTurn({
-      session,
-      rawMessage: message,
-      authorizedCustomerId: authCustomerId,
-      actorContext,
-      companyId,
-      preferredLanguage: language,
+      session: ctx.session,
+      rawMessage: ctx.message,
+      authorizedCustomerId: ctx.authCustomerId,
+      actorContext: ctx.actorContext,
+      companyId: ctx.companyId,
+      preferredLanguage: ctx.language,
     });
 
     return res.status(200).json({
       success: true,
-      sessionId: session.id,
-      guestToken: session._issuedGuestToken || undefined,
+      sessionId: ctx.session.id,
+      guestToken: ctx.session._issuedGuestToken || undefined,
       ...turnResult,
     });
   } catch (err) {
@@ -198,6 +214,107 @@ exports.sendMessage = async (req, res) => {
       success: false,
       error: "Unable to process your message right now. Please try again.",
     });
+  }
+};
+
+exports.sendMessageStream = async (req, res) => {
+  let heartbeatTimer = null;
+  const abortController = new AbortController();
+  let clientClosed = false;
+
+  try {
+    const ctx = await prepareChatMessageContext(req, res);
+    if (!ctx) return;
+
+    res.status(200);
+    res.setHeader("Content-Type", "text/event-stream; charset=utf-8");
+    res.setHeader("Cache-Control", "no-cache, no-transform");
+    res.setHeader("Connection", "keep-alive");
+    res.setHeader("X-Accel-Buffering", "no");
+    if (typeof res.flushHeaders === "function") {
+      res.flushHeaders();
+    }
+
+    const handleDisconnect = () => {
+      if (!res.writableEnded) {
+        clientClosed = true;
+        abortController.abort(new Error("CLIENT_DISCONNECTED"));
+      }
+    };
+    res.on("close", handleDisconnect);
+    req.on("aborted", handleDisconnect);
+
+    const writeSseEvent = (eventName, payload) => {
+      if (clientClosed || res.writableEnded) return;
+      res.write(`event: ${eventName}\ndata: ${JSON.stringify(payload)}\n\n`);
+      if (typeof res.flush === "function") {
+        res.flush();
+      }
+    };
+
+    heartbeatTimer = setInterval(() => {
+      if (!clientClosed && !res.writableEnded) {
+        res.write(": keepalive\n\n");
+      }
+    }, 15000);
+    if (typeof heartbeatTimer.unref === "function") {
+      heartbeatTimer.unref();
+    }
+
+    writeSseEvent("meta", {
+      sessionId: ctx.session.id,
+      guestToken: ctx.session._issuedGuestToken || undefined,
+      language: "en",
+    });
+
+    const turnResult = await processChatTurnStream(
+      {
+        session: ctx.session,
+        rawMessage: ctx.message,
+        authorizedCustomerId: ctx.authCustomerId,
+        actorContext: ctx.actorContext,
+        companyId: ctx.companyId,
+        preferredLanguage: ctx.language,
+      },
+      {
+        onStatus: (statusPayload) => writeSseEvent("status", statusPayload),
+        onToken: (delta) => writeSseEvent("token", { delta }),
+        onResetText: () => writeSseEvent("reset", {}),
+        abortSignal: abortController.signal,
+      }
+    );
+
+    writeSseEvent("done", {
+      success: true,
+      sessionId: ctx.session.id,
+      guestToken: ctx.session._issuedGuestToken || undefined,
+      ...turnResult,
+    });
+  } catch (err) {
+    if (!clientClosed && !abortController.signal.aborted) {
+      console.error("[Chatbot.sendMessageStream] Error:", err);
+      if (!res.headersSent) {
+        return res.status(500).json({
+          success: false,
+          error: "Unable to process your message right now. Please try again.",
+        });
+      }
+      if (!res.writableEnded) {
+        res.write(
+          `event: error\ndata: ${JSON.stringify({
+            success: false,
+            error: "Unable to process your message right now. Please try again.",
+          })}\n\n`
+        );
+      }
+    }
+  } finally {
+    if (heartbeatTimer) {
+      clearInterval(heartbeatTimer);
+    }
+    if (res.headersSent && !res.writableEnded) {
+      res.end();
+    }
   }
 };
 
@@ -573,7 +690,7 @@ exports.getApplicationStatusEndpoint = async (req, res) => {
       verifiedEmail: session?.verified_email || null,
       applicationNo: req.query.applicationNo || null,
       companyId,
-      language: req.query.language === "hi" ? "hi" : "en",
+      language: "en",
     });
 
     if (!status.authorized) {
@@ -616,7 +733,7 @@ exports.uploadMissingApplicationDocumentEndpoint = async (req, res) => {
       docType,
       file,
       companyId,
-      language: language === "hi" ? "hi" : "en",
+      language: "en",
     });
 
     if (!result.success) {

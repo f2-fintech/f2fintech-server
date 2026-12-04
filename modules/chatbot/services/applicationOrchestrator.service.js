@@ -504,9 +504,10 @@ async function updateApplicationDraft({ sessionId, customerId = null, fields = {
     });
   }
 
+  const draftPlain = typeof draft.toJSON === "function" ? draft.toJSON() : { ...draft };
   const progressPreview = await evaluateDraftProgress(
     {
-      ...draft.toJSON(),
+      ...draftPlain,
       loan_type: merged.loan_type || draft.loan_type,
       loan_category: merged.loan_category || draft.loan_category,
       form_data_encrypted: encryptJson(merged),

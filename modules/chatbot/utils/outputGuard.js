@@ -5,7 +5,7 @@
  * Copyright © 2024-2026, F2FINTECH. ALL RIGHTS RESERVED.
  */
 
-const { STRICT_UNAVAILABLE_RESPONSE, STRICT_UNAVAILABLE_RESPONSE_HI } = require("../services/knowledge.service");
+const { STRICT_UNAVAILABLE_RESPONSE } = require("../services/knowledge.service");
 const { maskPan } = require("./piiCrypto");
 
 const EMOJI_STRIP_REGEX =
@@ -55,7 +55,7 @@ function redactSensitivePiiFromOutput(text) {
 /**
  * Enforce fintech regulatory phrasing & block unauthorized investment tips or approval guarantees.
  */
-function enforceFintechComplianceOutput(text, { language = "en", isDistressed = false } = {}) {
+function enforceFintechComplianceOutput(text, { isDistressed = false } = {}) {
   let out = String(text || "");
   const flags = [];
 
@@ -67,10 +67,7 @@ function enforceFintechComplianceOutput(text, { language = "en", isDistressed = 
   ) {
     flags.push("output_investment_advice_blocked");
     return {
-      text:
-        language === "hi"
-          ? `${STRICT_UNAVAILABLE_RESPONSE_HI} (मैं शेयर बाज़ार, क्रिप्टो या निवेश सलाह नहीं देता।)`
-          : `${STRICT_UNAVAILABLE_RESPONSE} (I cannot provide stock, crypto, or personal investment advice.)`,
+      text: `${STRICT_UNAVAILABLE_RESPONSE} (I cannot provide stock, crypto, or personal investment advice.)`,
       flags,
     };
   }
@@ -82,9 +79,7 @@ function enforceFintechComplianceOutput(text, { language = "en", isDistressed = 
     flags.push("output_guarantee_claim_rewritten");
     out = out.replace(
       guaranteeRegex,
-      language === "hi"
-        ? "प्रारंभिक पात्रता मिलान (अंतिम स्वीकृति लेंडर की जांच पर निर्भर करती है)"
-        : "preliminary eligibility matching (subject to lender verification — loan approval is not guaranteed)"
+      "preliminary eligibility matching (subject to lender verification — loan approval is not guaranteed)"
     );
   }
 
@@ -114,6 +109,7 @@ function applyOutputGuardrails(replyText, options = {}) {
 }
 
 module.exports = {
+  EMOJI_STRIP_REGEX,
   redactSensitivePiiFromOutput,
   enforceFintechComplianceOutput,
   applyOutputGuardrails,
