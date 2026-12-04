@@ -117,8 +117,122 @@ const getOtpEmailOptions = (email, otp, name) => {
   };
 };
 
+const escapeHtml = (value) =>
+  String(value ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+
+const TIER_LABELS = {
+  single: "Single Pack (1 Piece)",
+  duo: "Duo Saver Pack (2 Pieces)",
+  bulk: "Bulk Pack (3+ Pieces)",
+};
+
+const getEBadgeOrderConfirmationEmailOptions = (order, paymentMeta = {}) => {
+  const senderAddress = process.env.GMAIL_USER || config.SENDER_EMAIL;
+  const fullName = [order?.firstname, order?.lastname].filter(Boolean).join(" ").trim() || "Customer";
+  const orderId = order?.order_id || paymentMeta.orderId || "N/A";
+  const paymentRef = paymentMeta.paymentId || order?.payment_id || paymentMeta.txnid || order?.payu_txnid || "PayU";
+  const quantity = Number(order?.quantity || paymentMeta.quantity || 1);
+  const totalAmount = Number(order?.total_amount ?? paymentMeta.amount ?? 0);
+  const formattedTotal = Number.isFinite(totalAmount) && totalAmount > 0
+    ? `₹${totalAmount.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+    : "Paid";
+  const tierLabel = TIER_LABELS[order?.tier_id] || "F2-fintech eBadge";
+  const addressParts = [
+    order?.address_line1,
+    order?.address_line2,
+    order?.city,
+    order?.state,
+    order?.pincode,
+  ]
+    .map((part) => String(part || "").trim())
+    .filter(Boolean);
+  const shippingAddress = addressParts.length > 0 ? addressParts.join(", ") : "Provided at checkout";
+
+  return {
+    from: `"F2 Fintech" <${senderAddress}>`,
+    to: order.email,
+    subject: `Order Confirmed (${orderId}) — Your F2-fintech eBadge Purchase`,
+    text: [
+      `Hello ${fullName},`,
+      "",
+      "Thank you for purchasing the F2-fintech eBadge! Your payment via PayU has been successfully completed and your order is confirmed.",
+      "",
+      `Order ID: ${orderId}`,
+      `Payment Reference: ${paymentRef}`,
+      `Pack: ${tierLabel}`,
+      `Quantity: ${quantity} ${quantity === 1 ? "piece" : "pieces"}`,
+      `Total Paid: ${formattedTotal}`,
+      `Delivery Address: ${shippingAddress}`,
+      "",
+      "Your order will be dispatched within 24-48 hours with tracked Pan-India delivery.",
+      "Need help? Reply to this email or contact info@f2fintech.com / +91 81300 60135.",
+      "",
+      "Thanks and Regards,",
+      "F2 Fintech Team",
+    ].join("\n"),
+    html: `
+      <div style="background-color: #f4f7ff; padding: 24px; font-family: Arial, sans-serif;">
+        <div style="max-width: 600px; margin: auto; background-color: #ffffff; border: 1px solid #dbeafe; border-radius: 14px; overflow: hidden; box-shadow: 0 6px 20px rgba(15,23,42,0.06);">
+          <div style="background: linear-gradient(135deg, #1e3a8a 0%, #2962ff 100%); padding: 24px; text-align: center; color: #ffffff;">
+            <h1 style="margin: 0; font-size: 22px; font-weight: 800;">Order Confirmed!</h1>
+            <p style="margin: 6px 0 0; font-size: 14px; opacity: 0.92;">Thank you for choosing the F2-fintech eBadge</p>
+          </div>
+          <div style="padding: 24px; color: #0f172a;">
+            <p style="font-size: 16px; margin: 0 0 12px;">Hello <strong>${escapeHtml(fullName)}</strong>,</p>
+            <p style="font-size: 14px; line-height: 1.6; color: #475569; margin: 0 0 20px;">
+              Your payment via <strong>PayU</strong> has been successfully completed and your <strong>F2-fintech eBadge</strong> order has been placed.
+            </p>
+            <div style="background-color: #f8faff; border: 1px solid #dbeafe; border-radius: 10px; padding: 16px; margin-bottom: 20px;">
+              <table style="width: 100%; border-collapse: collapse; font-size: 14px;">
+                <tr>
+                  <td style="padding: 6px 0; color: #64748b;">Order ID</td>
+                  <td style="padding: 6px 0; text-align: right; font-weight: 700; color: #1e3a8a;">${escapeHtml(orderId)}</td>
+                </tr>
+                <tr>
+                  <td style="padding: 6px 0; color: #64748b;">PayU Transaction ID</td>
+                  <td style="padding: 6px 0; text-align: right; font-weight: 600;">${escapeHtml(paymentRef)}</td>
+                </tr>
+                <tr>
+                  <td style="padding: 6px 0; color: #64748b;">Product &amp; Pack</td>
+                  <td style="padding: 6px 0; text-align: right; font-weight: 600;">${escapeHtml(tierLabel)}</td>
+                </tr>
+                <tr>
+                  <td style="padding: 6px 0; color: #64748b;">Quantity</td>
+                  <td style="padding: 6px 0; text-align: right; font-weight: 600;">${escapeHtml(quantity)} ${quantity === 1 ? "piece" : "pieces"}</td>
+                </tr>
+                <tr>
+                  <td style="padding: 6px 0; color: #64748b;">Total Paid</td>
+                  <td style="padding: 6px 0; text-align: right; font-weight: 800; color: #059669;">${escapeHtml(formattedTotal)}</td>
+                </tr>
+                <tr>
+                  <td style="padding: 6px 0; color: #64748b; vertical-align: top;">Delivery Address</td>
+                  <td style="padding: 6px 0; text-align: right; color: #334155;">${escapeHtml(shippingAddress)}</td>
+                </tr>
+              </table>
+            </div>
+            <p style="font-size: 13px; line-height: 1.6; color: #475569; margin: 0 0 16px;">
+              <strong>What&apos;s Next:</strong> Your order will be dispatched within <strong>24–48 hours</strong> with tracked Pan-India delivery. Inside the box you&apos;ll receive your 50g F2-fintech eBadge, Magnetic Pin &amp; Loop Mount, USB Charging Cable, and QR App Pairing Guide.
+            </p>
+            <p style="font-size: 13px; color: #64748b; margin: 0;">
+              Need assistance? Reach us at <a href="mailto:info@f2fintech.com" style="color: #2962ff; text-decoration: none;">info@f2fintech.com</a> or call +91 81300 60135.
+            </p>
+            <hr style="border: none; border-top: 1px solid #e2e8f0; margin: 20px 0;" />
+            <p style="font-size: 13px; color: #475569; margin: 0;">Thanks and Regards,<br /><strong>F2 Fintech Team</strong></p>
+          </div>
+        </div>
+      </div>
+    `,
+  };
+};
+
 module.exports = {
   getWelcomeEmailOptions,
   getResetPasswordEmailOptions,
   getOtpEmailOptions,
+  getEBadgeOrderConfirmationEmailOptions,
 };
