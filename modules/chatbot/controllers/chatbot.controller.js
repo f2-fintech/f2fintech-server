@@ -6,6 +6,7 @@
  */
 
 const crypto = require("crypto");
+const ChatbotSearchLeadModel = require("../../../model/chatbot_search_lead");
 const {
   ChatbotSession,
   ChatbotMessage,
@@ -772,6 +773,144 @@ exports.escalateSupportEndpoint = async (req, res) => {
     return res.status(201).json({ success: true, ...result });
   } catch (err) {
     return res.status(400).json({ success: false, error: err.message });
+  }
+};
+
+function normalizeLeadPhoneDigits(rawPhone) {
+  const digits = String(rawPhone || "").replace(/\D/g, "");
+  if (digits.length === 12 && digits.startsWith("91")) {
+    return digits.slice(2);
+  }
+  return digits;
+}
+
+exports.upsertChatbotSearchLead = async (req, res) => {
+  try {
+    const body = req.body || {};
+    const name = String(body.name || "").trim();
+    const phoneDigits = normalizeLeadPhoneDigits(body.phone);
+    const categoryRaw = String(body.category || "loans").trim().toLowerCase();
+    const category = categoryRaw === "cards" ? "cards" : "loans";
+
+    if (name.length < 2 || name.length > 150) {
+      return res.status(400).json({
+        success: false,
+        error: "Please enter a valid full name (at least 2 characters).",
+      });
+    }
+    if (phoneDigits.length < 10 || phoneDigits.length > 15) {
+      return res.status(400).json({
+        success: false,
+        error: "Please enter a valid 10-digit mobile number.",
+      });
+    }
+
+    const sessionId = body.sessionId ? String(body.sessionId).slice(0, 100) : null;
+    const selectedOption = body.selectedOption ? String(body.selectedOption).trim().slice(0, 255) : null;
+    const searchQuery = body.searchQuery ? String(body.searchQuery).trim().slice(0, 2000) : null;
+    const pageUrl = body.pageUrl ? String(body.pageUrl).trim().slice(0, 255) : null;
+    const rawIp =
+      String(req.headers["x-forwarded-for"] || "").split(",")[0].trim() ||
+      req.ip ||
+      req.connection?.remoteAddress ||
+      null;
+    const ipAddress = rawIp ? rawIp.slice(0, 64) : null;
+
+    const eventEntry =
+      body.eventLabel || selectedOption || searchQuery
+        ? {
+            label: String(body.eventLabel || selectedOption || searchQuery).slice(0, 255),
+            option: selectedOption,
+            at: new Date().toISOString(),
+          }
+        : null;
+
+    const incomingDetails =
+      body.searchDetails && typeof body.searchDetails === "object" && !Array.isArray(body.searchDetails)
+        ? body.searchDetails
+        : {};
+
+    const numericLeadId = body.leadId ? Number(body.leadId) : null;
+    if (Number.isInteger(numericLeadId) && numericLeadId > 0) {
+      const existing = await ChatbotSearchLeadModel.findByPk(numericLeadId);
+      if (existing && existing.phone === phoneDigits && existing.category === category) {
+        const prevDetails =
+          existing.search_details && typeof existing.search_details === "object"
+            ? existing.search_details
+            : {};
+        const prevEvents = Array.isArray(prevDetails.events) ? prevDetails.events : [];
+        const nextEvents = eventEntry ? [...prevEvents.slice(-29), eventEntry] : prevEvents;
+
+        await existing.update({
+          name,
+          session_id: sessionId || existing.session_id,
+          selected_option: selectedOption || existing.selected_option,
+          search_query: searchQuery || existing.search_query,
+          search_details: {
+            ...prevDetails,
+            ...incomingDetails,
+            events: nextEvents,
+          },
+          page_url: pageUrl || existing.page_url,
+          ip_address: ipAddress || existing.ip_address,
+          updated_at: new Date(),
+        });
+
+        return res.status(200).json({
+          success: true,
+          leadId: existing.id,
+          lead: existing,
+        });
+      }
+    }
+
+    const created = await ChatbotSearchLeadModel.create({
+      session_id: sessionId,
+      name,
+      phone: phoneDigits,
+      category,
+      selected_option: selectedOption,
+      search_query: searchQuery,
+      search_details: {
+        ...incomingDetails,
+        events: eventEntry ? [eventEntry] : [],
+      },
+      page_url: pageUrl,
+      ip_address: ipAddress,
+      created_at: new Date(),
+      updated_at: new Date(),
+    });
+
+    return res.status(201).json({
+      success: true,
+      leadId: created.id,
+      lead: created,
+    });
+  } catch (err) {
+    console.error("[ChatbotSearchLead] Save failed:", err.message);
+    return res.status(500).json({
+      success: false,
+      error: "Unable to save search lead right now.",
+    });
+  }
+};
+
+exports.listChatbotSearchLeads = async (req, res) => {
+  try {
+    const limit = Math.min(Math.max(Number(req.query?.limit) || 100, 1), 500);
+    const category = req.query?.category ? String(req.query.category).trim().toLowerCase() : null;
+    const where = category ? { category } : {};
+    const leads = await ChatbotSearchLeadModel.findAll({
+      where,
+      order: [["updated_at", "DESC"], ["id", "DESC"]],
+      limit,
+    });
+    return res.json({ success: true, leads });
+  } catch (err) {
+    return res.status(500).json({
+      success: false,
+      error: err.message || "Failed to load chatbot search leads.",
+    });
   }
 };
 
