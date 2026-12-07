@@ -8,7 +8,6 @@
 const crypto = require("crypto");
 const sequelize = require("../../../sequelize");
 const { Op } = require("sequelize");
-const twilio = require("twilio");
 const CustomerModel = require("../../../model/customer");
 const CustomerInfoModel = require("../../../model/customer_info");
 const CustomerApplication = require("../../../model/customer_application");
@@ -22,8 +21,7 @@ const {
   ChatbotAnalyticsEvent,
   syncChatbotModels,
 } = require("../../../model/chatbot");
-const sendEmail = require("../../../utility/email");
-const { getOtpEmailOptions } = require("../../../email/templates/emailTemplates");
+const { sendOtpVerificationEmail } = require("../../../utility/ebadgeEmail");
 const Utility = require("../../../utility");
 const { validateUploadedDocument } = require("../utils/fileValidator");
 const { projectCustomerRecordByRole, hasPermission } = require("../utils/rbacPolicy");
@@ -128,12 +126,7 @@ const SUPPORT_CHANNELS = {
   turnaroundGro: "Within 15 working days",
 };
 
-function getTwilioClient() {
-  const sid = process.env.TWILIO_ACCOUNT_SID;
-  const token = process.env.TWILIO_AUTH_TOKEN;
-  if (!sid || !token) return null;
-  return twilio(sid, token);
-}
+const EMAIL_VERIFY_REGEX = /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/;
 
 function normalizePhoneDigits(raw) {
   const digits = String(raw || "").replace(/\D/g, "");
@@ -143,50 +136,14 @@ function normalizePhoneDigits(raw) {
   return digits;
 }
 
-function formatIndianE164(raw) {
-  const str = String(raw || "").trim();
-  const digits = str.replace(/\D/g, "");
-  if (digits.length === 10) return `+91${digits}`;
-  if (digits.length === 11 && digits.startsWith("0")) return `+91${digits.slice(1)}`;
-  if (digits.length === 12 && digits.startsWith("91")) return `+${digits}`;
-  if (str.startsWith("+")) return `+${digits}`;
-  return digits ? `+${digits}` : "";
-}
-
 function getOtpStoreKey(sessionId, identifier) {
-  const clean = String(identifier || "").trim();
-  if (clean.includes("@")) {
-    return `${sessionId}:email:${clean.toLowerCase()}`;
-  }
-  return `${sessionId}:phone:${normalizePhoneDigits(clean) || clean.toLowerCase()}`;
+  const clean = String(identifier || "").trim().toLowerCase();
+  return `${sessionId}:email:${clean}`;
 }
 
 function maskEmailAddress(email) {
   if (!email) return null;
   return String(email).replace(/(.{2}).+(@.+)/, "$1***$2");
-}
-
-function maskPhoneNumber(phone) {
-  const e164 = formatIndianE164(phone);
-  if (!e164 || e164.length < 6) return null;
-  return `${e164.slice(0, 3)}******${e164.slice(-4)}`;
-}
-
-function formatTwilioErrorHint(err) {
-  const code = err?.code;
-  if (code === 21608 || code === 60200) {
-    return "In Twilio Trial mode, verify this mobile number under Phone Numbers -> Manage -> Verified Caller IDs (or upgrade your Twilio account).";
-  }
-  if (code === 21408 || code === 60205) {
-    return "Enable India (+91) under Messaging / Verify Geo Permissions in your Twilio Console.";
-  }
-  if (code === 21211) {
-    return "The customer mobile number format is invalid for SMS.";
-  }
-  if (code === 20404) {
-    return "Twilio Verify Service SID was not found. Check TWILIO_VERIFY_SERVICE_SID.";
-  }
-  return err?.message || "SMS dispatch failed.";
 }
 
 async function findMatchingCustomersByPhone(rawPhone, companyId = null) {
@@ -254,42 +211,34 @@ async function resolveCustomerIdsForStatus({ customerId, verifiedContact = null,
 }
 
 /**
- * Send OTP to verify customer identity inside chat before showing personal application records.
+ * Send email OTP via Nodemailer to verify customer identity before showing application records.
  */
 async function sendVerificationOtp({ identifier, sessionId, companyId = 101 }) {
-  const cleanId = String(identifier || "").trim();
-  if (!cleanId) {
-    return { success: false, error: "Please provide your registered email address or 10-digit mobile number." };
+  const emailLower = String(identifier || "").trim().toLowerCase();
+  if (!EMAIL_VERIFY_REGEX.test(emailLower)) {
+    return { success: false, error: "Please enter a valid registered email address." };
   }
 
-  const isEmail = cleanId.includes("@");
-  let matchedCustomers = [];
-
-  if (isEmail) {
-    const emailLower = cleanId.toLowerCase();
+  let matchedCustomers = await CustomerModel.findAll({
+    where: { email: emailLower, company_id: companyId },
+    order: [["id", "DESC"]],
+  });
+  if (matchedCustomers.length === 0) {
     matchedCustomers = await CustomerModel.findAll({
-      where: { email: emailLower, company_id: companyId },
+      where: { email: emailLower },
       order: [["id", "DESC"]],
     });
-    if (matchedCustomers.length === 0) {
-      matchedCustomers = await CustomerModel.findAll({
-        where: { email: emailLower },
-        order: [["id", "DESC"]],
-      });
-    }
-  } else {
-    matchedCustomers = await findMatchingCustomersByPhone(cleanId, companyId);
   }
 
   if (matchedCustomers.length === 0) {
     return {
       success: false,
       notFound: true,
-      error: "No F2 Fintech customer account was found matching this email/mobile number.",
+      error: "No F2 Fintech customer account was found matching this email address.",
     };
   }
 
-  // When duplicate customer rows exist for the same phone/email, prefer the newest row that has applications
+  // When duplicate customer rows exist for the same email, prefer the newest row that has applications
   let customer = matchedCustomers[0];
   if (matchedCustomers.length > 1) {
     const latestApp = await CustomerApplication.findOne({
@@ -303,69 +252,34 @@ async function sendVerificationOtp({ identifier, sessionId, companyId = 101 }) {
   }
 
   const otp = String(crypto.randomInt(100000, 999999));
-  const storeKey = getOtpStoreKey(sessionId, cleanId);
-  const toPhone = customer.contact ? formatIndianE164(customer.contact) : null;
+  const storeKey = getOtpStoreKey(sessionId, emailLower);
   const maskedEmail = maskEmailAddress(customer.email);
-  const maskedPhone = toPhone ? maskPhoneNumber(toPhone) : null;
-
-  const twilioClient = getTwilioClient();
-  const verifyServiceSid = process.env.TWILIO_VERIFY_SERVICE_SID;
-  const twilioFromNumber = process.env.TWILIO_PHONE_NUMBER;
-
-  let smsSent = false;
-  let smsErrorHint = null;
-  let mode = "local";
-
-  if (!isEmail && twilioClient && toPhone) {
-    if (verifyServiceSid) {
-      try {
-        await twilioClient.verify.v2
-          .services(verifyServiceSid)
-          .verifications.create({ to: toPhone, channel: "sms" });
-        smsSent = true;
-        mode = "twilio_verify";
-      } catch (twilioErr) {
-        smsErrorHint = formatTwilioErrorHint(twilioErr);
-        console.warn("[SupportService] Twilio Verify SMS warning:", twilioErr.code, twilioErr.message);
-      }
-    } else if (twilioFromNumber) {
-      try {
-        await twilioClient.messages.create({
-          from: twilioFromNumber,
-          to: toPhone,
-          body: `Your F2 Fintech verification OTP is ${otp}. Valid for 10 minutes.`,
-        });
-        smsSent = true;
-        mode = "local";
-      } catch (twilioErr) {
-        smsErrorHint = formatTwilioErrorHint(twilioErr);
-        console.warn("[SupportService] Twilio SMS dispatch warning:", twilioErr.code, twilioErr.message);
-      }
-    }
-  }
 
   let emailSent = false;
-  if (!smsSent && customer.email) {
-    try {
-      const mailOptions = getOtpEmailOptions(customer.email, otp, customer.name);
-      const info = await sendEmail(mailOptions);
-      emailSent = Boolean(info);
-    } catch (mailErr) {
-      console.warn("[SupportService] OTP email dispatch warning:", mailErr.message);
-    }
+  let mailErrorMsg = null;
+  try {
+    const info = await sendOtpVerificationEmail({
+      toEmail: customer.email,
+      otp,
+      name: customer.name,
+    });
+    emailSent = Boolean(info);
+  } catch (mailErr) {
+    mailErrorMsg = mailErr.message;
+    console.warn("[SupportService] OTP email dispatch warning:", mailErr.message);
   }
 
-  if (!isEmail && smsErrorHint && !emailSent) {
+  if (!emailSent && process.env.NODE_ENV === "production") {
     return {
       success: false,
-      error: `Could not deliver SMS OTP to ${maskedPhone || cleanId}. ${smsErrorHint}`,
+      error: mailErrorMsg
+        ? "Could not send verification email right now. Please try again shortly."
+        : "Email verification service is currently unavailable. Please contact support@f2fintech.com.",
     };
   }
 
   chatOtpStore.set(storeKey, {
-    mode,
-    otp: mode === "local" ? otp : null,
-    toPhone,
+    otp,
     customerId: customer.id,
     email: customer.email,
     contact: customer.contact,
@@ -375,19 +289,16 @@ async function sendVerificationOtp({ identifier, sessionId, companyId = 101 }) {
 
   return {
     success: true,
-    smsSent,
+    smsSent: false,
     emailSent,
-    maskedPhone,
     maskedEmail,
-    message: smsSent
-      ? `A 6-digit verification OTP has been sent via SMS to ${maskedPhone || toPhone}.`
-      : "A 6-digit verification OTP has been sent to your registered email.",
-    ...(mode === "local" && process.env.NODE_ENV !== "production" && !emailSent ? { devOtpPreview: otp } : {}),
+    message: `A 6-digit verification OTP has been sent to ${maskedEmail || "your registered email address"}.`,
+    ...(process.env.NODE_ENV !== "production" && !emailSent ? { devOtpPreview: otp } : {}),
   };
 }
 
 /**
- * Verify in-chat OTP and bind customer_id securely to ChatbotSession.
+ * Verify in-chat email OTP and bind customer_id securely to ChatbotSession.
  */
 async function verifyChatOtp({ identifier, otp, sessionId }) {
   const storeKey = getOtpStoreKey(sessionId, identifier);
@@ -411,32 +322,7 @@ async function verifyChatOtp({ identifier, otp, sessionId }) {
     return { success: false, error: "Please enter the 6-digit OTP." };
   }
 
-  if (entry.mode === "twilio_verify") {
-    const twilioClient = getTwilioClient();
-    const verifyServiceSid = process.env.TWILIO_VERIFY_SERVICE_SID;
-    if (!twilioClient || !verifyServiceSid) {
-      return { success: false, error: "Twilio Verify service is not configured on the server." };
-    }
-    try {
-      const check = await twilioClient.verify.v2
-        .services(verifyServiceSid)
-        .verificationChecks.create({ to: entry.toPhone, code: cleanOtp });
-      if (check.status !== "approved") {
-        return { success: false, error: "Invalid OTP. Please check and try again." };
-      }
-    } catch (verifyErr) {
-      console.warn("[SupportService] Twilio Verify check warning:", verifyErr.code, verifyErr.message);
-      if (verifyErr?.code === 20404) {
-        chatOtpStore.delete(storeKey);
-        return { success: false, error: "OTP has expired or was already used. Please request a new OTP." };
-      }
-      if (verifyErr?.code === 60202) {
-        chatOtpStore.delete(storeKey);
-        return { success: false, error: "Too many failed OTP attempts. Please request a new OTP." };
-      }
-      return { success: false, error: "Failed to verify OTP with Twilio. Please try again." };
-    }
-  } else if (cleanOtp !== entry.otp) {
+  if (cleanOtp !== entry.otp) {
     return { success: false, error: "Invalid OTP. Please check and try again." };
   }
 
@@ -520,7 +406,7 @@ async function getCustomerApplicationStatus({
       authorized: false,
       requiresVerification: true,
       message:
-        "To protect your financial privacy, please sign in or verify via OTP on your registered email/mobile before viewing application statuses.",
+        "To protect your financial privacy, please sign in or verify via OTP on your registered email address before viewing application statuses.",
     };
   }
 

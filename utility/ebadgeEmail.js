@@ -1,6 +1,9 @@
 const nodemailer = require("nodemailer");
 require("../config");
-const { getEBadgeOrderConfirmationEmailOptions } = require("../email/templates/emailTemplates");
+const {
+  getEBadgeOrderConfirmationEmailOptions,
+  getOtpEmailOptions,
+} = require("../email/templates/emailTemplates");
 
 let cachedTransporter = null;
 
@@ -49,8 +52,32 @@ async function sendEBadgeOrderConfirmationEmail(order, paymentMeta = {}) {
   return info;
 }
 
+/**
+ * Send application-status verification OTP using the shared Nodemailer transporter.
+ */
+async function sendOtpVerificationEmail({ toEmail, otp, name }) {
+  const transporter = getEBadgeTransporter();
+  if (!transporter) {
+    console.warn("[OTP Email] GMAIL_USER or GMAIL_PASS is not configured in .env. Skipping email.");
+    return null;
+  }
+  if (!toEmail) {
+    console.warn("[OTP Email] Missing recipient email. Skipping email.");
+    return null;
+  }
+
+  const mailOptions = getOtpEmailOptions(toEmail, otp, name, {
+    subject: "Your F2 Fintech Verification OTP",
+    introText: "Use this One-Time Password to verify your email and view your F2 Fintech loan application status.",
+  });
+  const info = await transporter.sendMail(mailOptions);
+  console.log("[OTP Email] Verification OTP sent:", info.messageId, "to", toEmail);
+  return info;
+}
+
 module.exports = {
   getEBadgeTransporter,
   sendEBadgeOrderConfirmationEmail,
+  sendOtpVerificationEmail,
 };
 
