@@ -303,6 +303,7 @@ router.post("/payment/payu/response", PaymentController.handlePayuResponse);
 
 //-----------------------------------F2 AI eBADGE---------------------------------------
 router.post("/ebadge/orders", EBadgeController.createOrder);
+router.get("/ebadge/orders/track", EBadgeController.trackOrder);
 router.post("/ebadge/payment/initiate", EBadgeController.initiatePayuPayment);
 router.post("/ebadge/payment/response", EBadgeController.handlePayuResponse);
 router.post("/ebadge/applications", EBadgeController.createApplication);

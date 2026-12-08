@@ -93,11 +93,29 @@ const EBadgeOrderModel = sequelize.define(
         "PENDING",
         "CONFIRMED",
         "PROCESSING",
+        "PACKING",
         "SHIPPED",
+        "DISPATCHED",
         "DELIVERED",
         "CANCELLED"
       ),
       defaultValue: "PENDING",
+    },
+    tracking_number: {
+      type: Sequelize.STRING(100),
+      allowNull: true,
+    },
+    shipment_location: {
+      type: Sequelize.STRING(255),
+      allowNull: true,
+    },
+    expected_delivery_date: {
+      type: Sequelize.STRING(30),
+      allowNull: true,
+    },
+    tracking_url: {
+      type: Sequelize.STRING(500),
+      allowNull: true,
     },
     custom_message: {
       type: Sequelize.TEXT,
@@ -194,9 +212,63 @@ const EBadgeApplicationModel = sequelize.define(
   }
 );
 
-// Ensure dedicated tables exist on startup
+let trackingSchemaReadyPromise = null;
+
+/**
+ * Idempotently upgrades existing ebadge_orders tables with tracking columns
+ * and Packing/Dispatched enum values so live and local DBs work seamlessly.
+ */
+async function ensureEBadgeOrderTrackingColumns() {
+  if (!trackingSchemaReadyPromise) {
+    trackingSchemaReadyPromise = (async () => {
+      await EBadgeOrderModel.sync();
+      const [cols] = await sequelize.query(
+        `SELECT COLUMN_NAME, COLUMN_TYPE
+         FROM information_schema.COLUMNS
+         WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'ebadge_orders'`
+      );
+
+      const existing = new Map(cols.map((c) => [c.COLUMN_NAME, c.COLUMN_TYPE || ""]));
+
+      if (!existing.has("tracking_number")) {
+        await sequelize.query(
+          "ALTER TABLE ebadge_orders ADD COLUMN tracking_number VARCHAR(100) NULL AFTER order_status"
+        );
+      }
+      if (!existing.has("shipment_location")) {
+        await sequelize.query(
+          "ALTER TABLE ebadge_orders ADD COLUMN shipment_location VARCHAR(255) NULL AFTER tracking_number"
+        );
+      }
+      if (!existing.has("expected_delivery_date")) {
+        await sequelize.query(
+          "ALTER TABLE ebadge_orders ADD COLUMN expected_delivery_date VARCHAR(30) NULL AFTER shipment_location"
+        );
+      }
+      if (!existing.has("tracking_url")) {
+        await sequelize.query(
+          "ALTER TABLE ebadge_orders ADD COLUMN tracking_url VARCHAR(500) NULL AFTER expected_delivery_date"
+        );
+      }
+
+      const statusColType = String(existing.get("order_status") || "").toUpperCase();
+      if (!statusColType.includes("'PACKING'") || !statusColType.includes("'DISPATCHED'")) {
+        await sequelize.query(
+          `ALTER TABLE ebadge_orders
+           MODIFY COLUMN order_status ENUM('PENDING','CONFIRMED','PROCESSING','PACKING','SHIPPED','DISPATCHED','DELIVERED','CANCELLED') DEFAULT 'PENDING'`
+        );
+      }
+    })().catch((err) => {
+      trackingSchemaReadyPromise = null;
+      throw err;
+    });
+  }
+  return trackingSchemaReadyPromise;
+}
+
+// Ensure dedicated tables & tracking columns exist on startup
 Promise.all([
-  EBadgeOrderModel.sync(),
+  ensureEBadgeOrderTrackingColumns(),
   EBadgeApplicationModel.sync(),
 ]).catch((err) => {
   console.warn("[eBadge] Table sync warning:", err.message);
@@ -205,5 +277,6 @@ Promise.all([
 module.exports = {
   EBadgeOrderModel,
   EBadgeApplicationModel,
+  ensureEBadgeOrderTrackingColumns,
 };
 

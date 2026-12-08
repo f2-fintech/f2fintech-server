@@ -1,6 +1,58 @@
 const crypto = require("crypto");
-const { EBadgeOrderModel, EBadgeApplicationModel } = require("../../model/ebadge");
+const { Op } = require("sequelize");
+const {
+  EBadgeOrderModel,
+  EBadgeApplicationModel,
+  ensureEBadgeOrderTrackingColumns,
+} = require("../../model/ebadge");
 const { sendEBadgeOrderConfirmationEmail } = require("../../utility/ebadgeEmail");
+
+const DEFAULT_SPEEDPOST_TRACKING_URL =
+  "https://www.indiapost.gov.in/_layouts/15/dop.portal.tracking/trackconsignment.aspx";
+
+const ALLOWED_ORDER_STATUSES = new Set([
+  "PENDING",
+  "CONFIRMED",
+  "PROCESSING",
+  "PACKING",
+  "SHIPPED",
+  "DISPATCHED",
+  "DELIVERED",
+  "CANCELLED",
+]);
+
+function normalizeTrackingStage(orderStatus) {
+  const normalized = String(orderStatus || "").toUpperCase();
+  if (normalized === "CANCELLED") return -1;
+  if (normalized === "DELIVERED") return 3;
+  if (normalized === "DISPATCHED" || normalized === "SHIPPED") return 2;
+  if (normalized === "PACKING" || normalized === "PROCESSING") return 1;
+  return 0;
+}
+
+function sanitizeTrackedOrder(order) {
+  const raw = typeof order.toJSON === "function" ? order.toJSON() : order;
+  return {
+    order_id: raw.order_id,
+    firstname: raw.firstname,
+    lastname: raw.lastname || "",
+    tier_id: raw.tier_id,
+    quantity: raw.quantity,
+    total_amount: raw.total_amount,
+    city: raw.city || "",
+    state: raw.state || "",
+    pincode: raw.pincode || "",
+    payment_status: raw.payment_status,
+    order_status: raw.order_status,
+    tracking_stage: normalizeTrackingStage(raw.order_status),
+    tracking_number: raw.tracking_number || "",
+    shipment_location: raw.shipment_location || "",
+    expected_delivery_date: raw.expected_delivery_date || "",
+    tracking_url: raw.tracking_url || DEFAULT_SPEEDPOST_TRACKING_URL,
+    created_at: raw.created_at,
+    updated_at: raw.updated_at,
+  };
+}
 
 const PAYU_KEY = process.env.PAYU_KEY;
 const PAYU_SALT = process.env.PAYU_SALT;
@@ -443,6 +495,7 @@ exports.createApplication = async (req, res) => {
  */
 exports.getAdminOrders = async (_req, res) => {
   try {
+    await ensureEBadgeOrderTrackingColumns();
     const orders = await EBadgeOrderModel.findAll({
       order: [["created_at", "DESC"]],
     });
@@ -481,21 +534,136 @@ exports.getAdminApplications = async (_req, res) => {
  */
 exports.updateOrderStatus = async (req, res) => {
   try {
+    await ensureEBadgeOrderTrackingColumns();
     const { orderId } = req.params;
-    const { order_status, admin_notes } = req.body;
+    const {
+      order_status,
+      admin_notes,
+      tracking_number,
+      shipment_location,
+      expected_delivery_date,
+      tracking_url,
+    } = req.body;
+
     const updatePayload = { updated_at: new Date() };
-    if (order_status) updatePayload.order_status = order_status;
-    if (admin_notes !== undefined) updatePayload.admin_notes = admin_notes;
+
+    if (order_status !== undefined && order_status !== "") {
+      const normalizedStatus = String(order_status).trim().toUpperCase();
+      if (!ALLOWED_ORDER_STATUSES.has(normalizedStatus)) {
+        return res.status(400).json({
+          status: "Error",
+          message: `Invalid order_status '${order_status}'`,
+        });
+      }
+      updatePayload.order_status = normalizedStatus;
+    }
+
+    if (admin_notes !== undefined) {
+      updatePayload.admin_notes = admin_notes;
+    }
+    if (tracking_number !== undefined) {
+      const val = String(tracking_number || "").trim();
+      updatePayload.tracking_number = val || null;
+    }
+    if (shipment_location !== undefined) {
+      const val = String(shipment_location || "").trim();
+      updatePayload.shipment_location = val || null;
+    }
+    if (expected_delivery_date !== undefined) {
+      const val = String(expected_delivery_date || "").trim();
+      updatePayload.expected_delivery_date = val || null;
+    }
+    if (tracking_url !== undefined) {
+      const val = String(tracking_url || "").trim();
+      updatePayload.tracking_url = val || null;
+    }
 
     await EBadgeOrderModel.update(updatePayload, {
       where: { order_id: orderId },
     });
-    return res.status(200).json({ status: "Success", message: "Order updated" });
+
+    const updatedOrder = await EBadgeOrderModel.findOne({
+      where: { order_id: orderId },
+    });
+
+    if (!updatedOrder) {
+      return res.status(404).json({
+        status: "Error",
+        message: `Order '${orderId}' not found`,
+      });
+    }
+
+    return res.status(200).json({
+      status: "Success",
+      message: "Order updated",
+      data: updatedOrder,
+    });
   } catch (err) {
     console.error("[eBadge updateOrderStatus Error]:", err);
     return res.status(500).json({
       status: "Error",
       message: "Failed to update order status",
+      error: err.message,
+    });
+  }
+};
+
+/**
+ * GET /api/v1/ebadge/orders/track?order_id=... (or ?q=...)
+ */
+exports.trackOrder = async (req, res) => {
+  try {
+    await ensureEBadgeOrderTrackingColumns();
+    const rawQuery = String(
+      req.query.order_id || req.query.q || req.query.query || ""
+    ).trim();
+
+    if (!rawQuery) {
+      return res.status(400).json({
+        status: "Error",
+        message:
+          "Please enter an Order ID, Speed Post tracking number, email, or phone number.",
+      });
+    }
+
+    const digitsOnly = rawQuery.replace(/\D/g, "");
+    const phoneCandidates = [rawQuery];
+    if (digitsOnly.length >= 10) {
+      phoneCandidates.push(digitsOnly);
+      phoneCandidates.push(digitsOnly.slice(-10));
+    }
+
+    const orders = await EBadgeOrderModel.findAll({
+      where: {
+        [Op.or]: [
+          { order_id: rawQuery },
+          { tracking_number: rawQuery },
+          { email: rawQuery },
+          { phone: { [Op.in]: Array.from(new Set(phoneCandidates)) } },
+        ],
+      },
+      order: [["created_at", "DESC"]],
+      limit: 5,
+    });
+
+    if (!orders || orders.length === 0) {
+      return res.status(404).json({
+        status: "Error",
+        message: "No eBadge order found for that reference.",
+      });
+    }
+
+    const sanitizedOrders = orders.map(sanitizeTrackedOrder);
+    return res.status(200).json({
+      status: "Success",
+      data: sanitizedOrders[0],
+      orders: sanitizedOrders,
+    });
+  } catch (err) {
+    console.error("[eBadge trackOrder Error]:", err);
+    return res.status(500).json({
+      status: "Error",
+      message: "Failed to look up order tracking details",
       error: err.message,
     });
   }
@@ -541,7 +709,9 @@ exports.getDashboardStats = async (_req, res) => {
       .filter((o) => o.payment_status === "SUCCESS")
       .reduce((sum, o) => sum + Number(o.total_amount || 0), 0);
     const pendingOrders = orders.filter((o) =>
-      ["PENDING", "PROCESSING", "CONFIRMED"].includes(o.order_status)
+      ["PENDING", "PROCESSING", "CONFIRMED", "PACKING"].includes(
+        String(o.order_status || "").toUpperCase()
+      )
     ).length;
     const completedOrders = orders.filter((o) => o.order_status === "DELIVERED").length;
 
