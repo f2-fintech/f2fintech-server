@@ -157,6 +157,8 @@ const getEBadgeOrderConfirmationEmailOptions = (order, paymentMeta = {}) => {
     .map((part) => String(part || "").trim())
     .filter(Boolean);
   const shippingAddress = addressParts.length > 0 ? addressParts.join(", ") : "Provided at checkout";
+  const baseFrontendUrl = String(process.env.FRONTEND_URL || "https://f2fintech.com").replace(/\/+$/, "");
+  const trackOrderUrl = `${baseFrontendUrl}/ebadge/track?order_id=${encodeURIComponent(orderId)}`;
 
   return {
     from: `"F2 Fintech" <${senderAddress}>`,
@@ -173,6 +175,7 @@ const getEBadgeOrderConfirmationEmailOptions = (order, paymentMeta = {}) => {
       `Quantity: ${quantity} ${quantity === 1 ? "piece" : "pieces"}`,
       `Total Paid: ${formattedTotal}`,
       `Delivery Address: ${shippingAddress}`,
+      `Track Your Order: ${trackOrderUrl}`,
       "",
       "Your order will be dispatched within 24-48 hours with tracked Pan-India delivery.",
       "Need help? Reply to this email or contact info@f2fintech.com / +91 81300 60135.",
@@ -223,6 +226,11 @@ const getEBadgeOrderConfirmationEmailOptions = (order, paymentMeta = {}) => {
             <p style="font-size: 13px; line-height: 1.6; color: #475569; margin: 0 0 16px;">
               <strong>What&apos;s Next:</strong> Your order will be dispatched within <strong>24–48 hours</strong> with tracked Pan-India delivery. Inside the box you&apos;ll receive your 50g F2-fintech eBadge, Magnetic Pin &amp; Loop Mount, USB Charging Cable, and QR App Pairing Guide.
             </p>
+            <div style="text-align: center; margin: 20px 0;">
+              <a href="${escapeHtml(trackOrderUrl)}" style="display: inline-block; background: #2962ff; color: #ffffff; text-decoration: none; font-weight: 700; font-size: 14px; padding: 11px 22px; border-radius: 999px;">
+                Track Your Order Status
+              </a>
+            </div>
             <p style="font-size: 13px; color: #64748b; margin: 0;">
               Need assistance? Reach us at <a href="mailto:info@f2fintech.com" style="color: #2962ff; text-decoration: none;">info@f2fintech.com</a> or call +91 81300 60135.
             </p>
