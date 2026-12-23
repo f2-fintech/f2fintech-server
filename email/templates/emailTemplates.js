@@ -243,9 +243,140 @@ const getEBadgeOrderConfirmationEmailOptions = (order, paymentMeta = {}) => {
   };
 };
 
+const APPLICATION_NOTIFICATION_TO = "f2fintech@gmail.com";
+const APPLICATION_NOTIFICATION_CC = [
+  "wecare@gmail.com",
+  "support@f2fintech.com",
+];
+
+const getApplicationSubmittedEmailOptions = (
+  customer,
+  applications = [],
+  sourceLabel = "Website"
+) => {
+  const senderAddress = config.SENDER_EMAIL;
+  const apps = Array.isArray(applications) ? applications : [];
+  const source = String(sourceLabel || "Website").trim() || "Website";
+
+  const appNos = apps
+    .map((a) => a?.application_no)
+    .filter((n) => n !== null && n !== undefined && String(n).trim() !== "");
+  const appNoDisplay = appNos.length > 0 ? appNos.join(", ") : "N/A";
+  const subjectRef =
+    appNos.length > 0
+      ? `#${appNos.join(", #")}`
+      : `Customer #${customer?.id || "N/A"}`;
+
+  const loanTypes = [
+    ...new Set(
+      apps.map((a) => String(a?.loan_type || "").trim()).filter(Boolean)
+    ),
+  ];
+  const loanTypeDisplay = loanTypes.length > 0 ? loanTypes.join(", ") : "N/A";
+
+  const providers = [
+    ...new Set(
+      apps.map((a) => String(a?.provider || "").trim()).filter(Boolean)
+    ),
+  ];
+  const providerDisplay = providers.length > 0 ? providers.join(", ") : "N/A";
+
+  const amounts = apps
+    .map((a) => Number(a?.amount))
+    .filter((n) => Number.isFinite(n) && n > 0);
+  const amountDisplay =
+    amounts.length > 0
+      ? amounts
+          .map((n) => `₹${n.toLocaleString("en-IN", { maximumFractionDigits: 2 })}`)
+          .join(", ")
+      : "N/A";
+
+  const primaryDate = apps[0]?.application_date
+    ? new Date(apps[0].application_date)
+    : new Date();
+  const submittedAt = Number.isNaN(primaryDate.getTime())
+    ? new Date().toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })
+    : primaryDate.toLocaleString("en-IN", { timeZone: "Asia/Kolkata" });
+
+  const customerName = String(customer?.name || "N/A").trim() || "N/A";
+  const phone = String(customer?.contact || "N/A").trim() || "N/A";
+  const email = String(customer?.email || "N/A").trim() || "N/A";
+
+  return {
+    from: `"F2 Fintech" <${senderAddress}>`,
+    to: APPLICATION_NOTIFICATION_TO,
+    cc: APPLICATION_NOTIFICATION_CC.join(", "),
+    subject: `New Loan Application Submitted — ${subjectRef}`,
+    text: [
+      "A new loan application has been submitted.",
+      "",
+      `Application Number(s): ${appNoDisplay}`,
+      `Source: ${source}`,
+      `Customer Name: ${customerName}`,
+      `Phone: ${phone}`,
+      `Email: ${email}`,
+      `Loan Type: ${loanTypeDisplay}`,
+      `Loan Amount: ${amountDisplay}`,
+      `Provider(s): ${providerDisplay}`,
+      `Submitted At: ${submittedAt} IST`,
+    ].join("\n"),
+    html: `
+      <div style="background-color: #f4f7ff; padding: 24px; font-family: Arial, sans-serif;">
+        <div style="max-width: 600px; margin: auto; background-color: #ffffff; border: 1px solid #dbeafe; border-radius: 12px; overflow: hidden;">
+          <div style="background: linear-gradient(135deg, #1e3a8a 0%, #3244e6 100%); padding: 20px 24px; color: #ffffff;">
+            <h2 style="margin: 0; font-size: 20px; font-weight: 700;">New Loan Application Submitted</h2>
+            <p style="margin: 6px 0 0; font-size: 13px; opacity: 0.9;">Source: ${escapeHtml(source)}</p>
+          </div>
+          <div style="padding: 24px; color: #0f172a;">
+            <table style="width: 100%; border-collapse: collapse; font-size: 14px;">
+              <tr>
+                <td style="padding: 8px 0; color: #64748b; border-bottom: 1px solid #f1f5f9;">Application Number(s)</td>
+                <td style="padding: 8px 0; text-align: right; font-weight: 700; color: #1e3a8a; border-bottom: 1px solid #f1f5f9;">${escapeHtml(appNoDisplay)}</td>
+              </tr>
+              <tr>
+                <td style="padding: 8px 0; color: #64748b; border-bottom: 1px solid #f1f5f9;">Source</td>
+                <td style="padding: 8px 0; text-align: right; font-weight: 600; border-bottom: 1px solid #f1f5f9;">${escapeHtml(source)}</td>
+              </tr>
+              <tr>
+                <td style="padding: 8px 0; color: #64748b; border-bottom: 1px solid #f1f5f9;">Customer Name</td>
+                <td style="padding: 8px 0; text-align: right; font-weight: 600; border-bottom: 1px solid #f1f5f9;">${escapeHtml(customerName)}</td>
+              </tr>
+              <tr>
+                <td style="padding: 8px 0; color: #64748b; border-bottom: 1px solid #f1f5f9;">Phone</td>
+                <td style="padding: 8px 0; text-align: right; font-weight: 600; border-bottom: 1px solid #f1f5f9;">${escapeHtml(phone)}</td>
+              </tr>
+              <tr>
+                <td style="padding: 8px 0; color: #64748b; border-bottom: 1px solid #f1f5f9;">Email</td>
+                <td style="padding: 8px 0; text-align: right; font-weight: 600; border-bottom: 1px solid #f1f5f9;">${escapeHtml(email)}</td>
+              </tr>
+              <tr>
+                <td style="padding: 8px 0; color: #64748b; border-bottom: 1px solid #f1f5f9;">Loan Type</td>
+                <td style="padding: 8px 0; text-align: right; font-weight: 600; border-bottom: 1px solid #f1f5f9;">${escapeHtml(loanTypeDisplay)}</td>
+              </tr>
+              <tr>
+                <td style="padding: 8px 0; color: #64748b; border-bottom: 1px solid #f1f5f9;">Loan Amount</td>
+                <td style="padding: 8px 0; text-align: right; font-weight: 600; border-bottom: 1px solid #f1f5f9;">${escapeHtml(amountDisplay)}</td>
+              </tr>
+              <tr>
+                <td style="padding: 8px 0; color: #64748b; border-bottom: 1px solid #f1f5f9;">Provider(s)</td>
+                <td style="padding: 8px 0; text-align: right; font-weight: 600; border-bottom: 1px solid #f1f5f9;">${escapeHtml(providerDisplay)}</td>
+              </tr>
+              <tr>
+                <td style="padding: 8px 0; color: #64748b;">Submitted At</td>
+                <td style="padding: 8px 0; text-align: right; font-weight: 600;">${escapeHtml(submittedAt)} IST</td>
+              </tr>
+            </table>
+          </div>
+        </div>
+      </div>
+    `,
+  };
+};
+
 module.exports = {
   getWelcomeEmailOptions,
   getResetPasswordEmailOptions,
   getOtpEmailOptions,
   getEBadgeOrderConfirmationEmailOptions,
+  getApplicationSubmittedEmailOptions,
 };
