@@ -11,6 +11,7 @@ const CustomerLoanApplication = require("../../model/customer_application");
 const Customer = require("../../model/customer");
 const Utility = require("../../utility");
 const sequelize = require("../../sequelize");
+const notifyWebsiteApplication = require("../../utility/notifyWebsiteApplication");
 
 const CustomerApplicationController = {
   createApplication: async (req, res) => {
@@ -23,6 +24,13 @@ const CustomerApplicationController = {
 
     try {
       const result = await CustomerLoanApplication.create(payload);
+      if (result.source === "website") {
+        void notifyWebsiteApplication({
+          companyId: result.company_id,
+          applicationId: result.id,
+          applicationNo: result.application_no,
+        });
+      }
       const io = req.app.get("io");
       if (io) {
         io.emit("new-application", { applicationId: result.id });

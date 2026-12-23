@@ -4,7 +4,7 @@
   "description": "Nodejs API",
   "main": "index.js",
   "scripts": {
-    "test": "npm run lint:syntax && npm run verify:harnesses && npm run eval:chatbot",
+    "test": "node --test test/websiteApplicationEmail.test.js && npm run lint:syntax && npm run verify:harnesses && npm run eval:chatbot",
     "lint:syntax": "node modules/chatbot/evals/checkSyntax.js",
     "verify:harnesses": "node -e \"require('./modules/chatbot/utils/harnessIntegrity').verifyChatbotHarnessIntegrity(); console.log('Harness integrity verified.');\"",
     "eval:chatbot": "node modules/chatbot/evals/runEvals.js",

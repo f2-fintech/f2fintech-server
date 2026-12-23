@@ -25,6 +25,7 @@ const {
 } = require("../../../model/chatbot");
 const Utility = require("../../../utility");
 const sendEmail = require("../../../utility/email");
+const notifyWebsiteApplication = require("../../../utility/notifyWebsiteApplication");
 const { getWelcomeEmailOptions } = require("../../../email/templates/emailTemplates");
 const { encryptJson, decryptJson, maskPan, maskContact } = require("../utils/piiCrypto");
 const { validateUploadedDocument } = require("../utils/fileValidator");
@@ -928,11 +929,10 @@ async function submitApplicationDraft({
 
     await transaction.commit();
 
-    // Emit existing WebSocket notification per application
-    if (io) {
-      for (const app of submittedApps) {
-        io.emit("new-application", { applicationId: app.applicationId });
-      }
+    // Notify only after commit, never for rolled-back or replayed submissions.
+    for (const { applicationId, applicationNo } of submittedApps) {
+      void notifyWebsiteApplication({ companyId, applicationId, applicationNo });
+      if (io) io.emit("new-application", { applicationId });
     }
 
     // Analytics & Audit Log (no PII in analytics)
