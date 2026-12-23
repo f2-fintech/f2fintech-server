@@ -11,23 +11,34 @@ const CustomerLoanApplication = require("../../model/customer_application");
 const Customer = require("../../model/customer");
 const Utility = require("../../utility");
 const sequelize = require("../../sequelize");
+const { notifyApplicationSubmitted } = require("../../utility/notifyApplicationSubmitted");
 
 const CustomerApplicationController = {
   createApplication: async (req, res) => {
-    const payload = req.body;
+    const { notify_submission, notification_source, ...createData } = req.body;
 
     const companyId = req.headers.companyid;
-    if (companyId && !payload.company_id) {
-      payload.company_id = companyId;
+    if (companyId && !createData.company_id) {
+      createData.company_id = companyId;
     }
 
     try {
-      const result = await CustomerLoanApplication.create(payload);
+      const result = await CustomerLoanApplication.create(createData);
       const io = req.app.get("io");
       if (io) {
         io.emit("new-application", { applicationId: result.id });
       }
-      return res.status(200).send(Utility.formatResponse(200, { applicationId: result.id }));
+      res.status(200).send(Utility.formatResponse(200, { applicationId: result.id }));
+
+      if (notify_submission === true && result.customer_id) {
+        notifyApplicationSubmitted({
+          customerId: result.customer_id,
+          companyId: result.company_id || companyId,
+          application: result,
+          source: notification_source || "Website",
+        });
+      }
+      return;
 
     } catch (err) {
       console.error("[createApplication] Error:", err.message || err);
