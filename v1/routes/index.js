@@ -89,6 +89,9 @@ router.post("/login", CustomerController.loginCustomer);
 
 //---------------------------------CUSTOMER DOCUMENT------------------------------------
 router.post("/create-document", CustomerDocumentController.createDocument);
+router.patch("/update-document/:id", CustomerDocumentController.updateDocument);
+router.post("/update-document", CustomerDocumentController.updateDocument);
+router.post("/clone-application-documents", CustomerDocumentController.cloneApplicationDocuments);
 router.get(
   "/get-customer-documents/:id",
   CustomerDocumentController.getDocuments

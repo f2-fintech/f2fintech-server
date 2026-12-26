@@ -14,7 +14,7 @@ const sequelize = require("../../sequelize");
 
 const CustomerApplicationController = {
   createApplication: async (req, res) => {
-    const payload = req.body;
+    const payload = { ...(req.body || {}), scoped_docs: 1 };
 
     const companyId = req.headers.companyid;
     if (companyId && !payload.company_id) {
