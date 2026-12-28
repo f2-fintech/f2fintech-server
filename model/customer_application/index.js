@@ -93,6 +93,10 @@ const CustomerApplication = sequelize.define(
     source: {
       type: Sequelize.STRING,
     },
+    scoped_docs: {
+      type: Sequelize.TINYINT,
+      defaultValue: 0,
+    },
     aggregator_member_id: {
       type: Sequelize.STRING,
       allowNull: true,

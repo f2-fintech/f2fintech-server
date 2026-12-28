@@ -23,6 +23,10 @@ const CustomerDocumentModel = sequelize.define(
     document_url: {
       type: Sequelize.STRING,
     },
+    document_name: {
+      type: Sequelize.STRING(255),
+      allowNull: true,
+    },
     created_at: {
       type: "TIMESTAMP",
     },

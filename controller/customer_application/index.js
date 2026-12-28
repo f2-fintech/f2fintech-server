@@ -15,7 +15,8 @@ const { notifyApplicationSubmitted } = require("../../utility/notifyApplicationS
 
 const CustomerApplicationController = {
   createApplication: async (req, res) => {
-    const { notify_submission, notification_source, ...createData } = req.body;
+    const { notify_submission, notification_source, ...restBody } = req.body || {};
+    const createData = { ...restBody, scoped_docs: 1 };
 
     const companyId = req.headers.companyid;
     if (companyId && !createData.company_id) {
