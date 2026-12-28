@@ -8,6 +8,7 @@
 
 const CustomerInfoModel = require("../../model/customer_info");
 const Utility = require("../../utility");
+const { notifyApplicationSubmitted } = require("../../utility/notifyApplicationSubmitted");
 
 const CustomerInfoController = {
   createCustomerInfo: (req, res) => {
@@ -93,18 +94,26 @@ const CustomerInfoController = {
   },
 
   updateCustomerInfo: (req, res) => {
-    const payload = req.body;
+    const { notify_submission, notification_source, ...updateData } = req.body;
     const companyId = req.headers[ 'companyid' ] || req.headers[ 'CompanyId' ];
 
-    if ( companyId && !payload.company_id ) {
-      payload.company_id = companyId;
+    if ( companyId && !updateData.company_id ) {
+      updateData.company_id = companyId;
     }
 
     // Update the customer info
     return new Promise((resolve, reject) => {
-      CustomerInfoModel.update(payload, { where: { customer_id: payload.customer_id } })
+      CustomerInfoModel.update(updateData, { where: { customer_id: updateData.customer_id } })
         .then(() => {
           resolve(res.status(200).send(Utility.formatResponse(200, "Customer info updated successfully")));
+
+          if (notify_submission === true && updateData.customer_id) {
+            notifyApplicationSubmitted({
+              customerId: updateData.customer_id,
+              companyId,
+              source: notification_source || "Website",
+            });
+          }
         })
         .catch((err) => {
           reject(res.status(500).send(Utility.formatResponse(500, err)));

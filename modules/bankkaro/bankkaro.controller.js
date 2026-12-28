@@ -322,6 +322,7 @@ exports.applyStatelessBRE = async (req, res) => {
 
       const savedLead = await LeadsInfoModel.create({
         provider: "bankkaro",
+        source: "bankkaro",
         name: leadName,
         phone: applicantPhone,
         email: applicantEmail,

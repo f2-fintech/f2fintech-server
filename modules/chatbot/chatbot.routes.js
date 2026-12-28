@@ -18,7 +18,9 @@ const {
 // Conversation & Session
 router.post("/session", chatbotRateLimiter, optionalAuth, chatbotController.initOrResumeSession);
 router.post("/message", chatbotRateLimiter, optionalAuth, chatbotController.sendMessage);
+router.post("/message/stream", chatbotRateLimiter, optionalAuth, chatbotController.sendMessageStream);
 router.post("/feedback", chatbotRateLimiter, optionalAuth, chatbotController.submitFeedback);
+router.post("/search-lead", chatbotRateLimiter, optionalAuth, chatbotController.upsertChatbotSearchLead);
 
 // Authoritative Backend Tools (Form Configs, EMI Calculator, Compare, Recommend)
 router.get("/form-config/:loanType", chatbotRateLimiter, chatbotController.getFormConfig);
@@ -66,6 +68,7 @@ router.get("/admin/form-configs", requireAdmin, adminController.listFormConfigs)
 router.put("/admin/form-configs/:loanType", requireAdmin, adminController.updateFormConfig);
 
 router.get("/admin/analytics", requireComplianceOrAdmin, adminController.getAnalyticsSummary);
+router.get("/admin/search-leads", requireStaffRole, chatbotController.listChatbotSearchLeads);
 router.get("/admin/traces", requireComplianceOrAdmin, adminController.getTurnTraces);
 router.get("/admin/audit-logs", requireComplianceOrAdmin, adminController.getAuditLogs);
 router.get("/admin/mcp-tools", requireStaffRole, adminController.getMcpTools);

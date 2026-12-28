@@ -467,9 +467,9 @@ async function retrieveVerifiedKnowledge(
     returnStructured: true,
   });
 
-  // 5. Fallback check on loan_provider table if specific bank name queried
+  // 5. Fallback check on loan_provider table only if not already covered by approved LoanProductCatalog
   let matchedLegacyProviders = [];
-  if (terms.length > 0) {
+  if (terms.length > 0 && matchedProducts.length === 0) {
     try {
       const lpRows = await LoanProviderModel.findAll({
         where: {
@@ -548,7 +548,7 @@ async function retrieveVerifiedKnowledge(
       id: row.slug,
       title: row.title,
       sourceRef: row.source_ref,
-      content: language === "hi" && row.content_hi ? `${row.content_hi}\n\n[English Reference]: ${row.content_en}` : row.content_en,
+      content: row.content_en,
     });
   }
 
@@ -607,8 +607,7 @@ async function retrieveVerifiedKnowledge(
   return {
     hasVerifiedMatch: evidenceChunks.length > 0,
     chunks: evidenceChunks,
-    fallbackMessage:
-      language === "hi" ? STRICT_UNAVAILABLE_RESPONSE_HI : STRICT_UNAVAILABLE_RESPONSE,
+    fallbackMessage: STRICT_UNAVAILABLE_RESPONSE,
   };
 }
 
@@ -624,14 +623,9 @@ async function getFormConfiguration(loanType = null, companyId = 101) {
     },
   });
 
-  const legacyProviders = await LoanProviderModel.findAll({
-    attributes: ["id", "title", "interest_rate", "min_amount", "max_amount", "max_tenure", "home_image"],
-    order: [["title", "ASC"]],
-  });
-
-  // Ensure all approved lenders from LoanProductCatalog (e.g. Standard Chartered, Piramal) appear too
-  const seenTitles = new Set(legacyProviders.map((p) => String(p.title || "").toLowerCase().trim()));
-  const mergedProviders = [...legacyProviders];
+  // Prefer verified LoanProductCatalog entries (PDF-synced) over legacy loan_provider table
+  const seenTitles = new Set();
+  const mergedProviders = [];
   try {
     const catalogProds = await LoanProductCatalog.findAll({
       where: { company_id: companyId, status: "approved" },
@@ -653,6 +647,18 @@ async function getFormConfiguration(loanType = null, companyId = 101) {
     }
   } catch {
     // non-blocking if mocked without LoanProductCatalog.findAll attributes
+  }
+
+  const legacyProviders = await LoanProviderModel.findAll({
+    attributes: ["id", "title", "interest_rate", "min_amount", "max_amount", "max_tenure", "home_image"],
+    order: [["title", "ASC"]],
+  });
+  for (const lp of legacyProviders) {
+    const key = String(lp.title || "").toLowerCase().trim();
+    if (key && !seenTitles.has(key)) {
+      seenTitles.add(key);
+      mergedProviders.push(lp);
+    }
   }
 
   mergedProviders.sort((a, b) => String(a.title || "").localeCompare(String(b.title || "")));
